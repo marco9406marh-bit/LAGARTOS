@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full bg-slate-950">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MotoClub App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .moto-gradient { background: linear-gradient(135deg, #1e293b 0%, #020617 100%); }
+        .card-route { border-left: 4px solid #f59e0b; }
+    </style>
+</head>
+<body class="h-full text-slate-200 font-sans">
+
+    <!-- LOGIN SCREEN -->
+    <div id="login-screen" class="flex min-h-full flex-col justify-center px-6 py-12 lg:px-8">
+        <div class="sm:mx-auto sm:w-full sm:max-w-sm text-center">
+            <h1 class="text-4xl font-bold tracking-tight text-amber-500 mb-2">MOTO CLUB</h1>
+            <h2 class="text-xl text-slate-400">Acceso de Socios</h2>
+        </div>
+
+        <div class="mt-10 sm:mx-auto sm:w-full sm:max-w-sm bg-slate-900 p-8 rounded-xl shadow-2xl border border-slate-800">
+            <form id="login-form" class="space-y-6">
+                <div>
+                    <label class="block text-sm font-medium">Email</label>
+                    <input id="email" type="email" required class="mt-2 block w-full rounded-md border-0 bg-slate-800 py-2.5 text-white shadow-sm ring-1 ring-inset ring-slate-700 focus:ring-2 focus:ring-amber-500 outline-none px-3">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium">Password</label>
+                    <input id="password" type="password" required class="mt-2 block w-full rounded-md border-0 bg-slate-800 py-2.5 text-white shadow-sm ring-1 ring-inset ring-slate-700 focus:ring-2 focus:ring-amber-500 outline-none px-3">
+                </div>
+                <button type="submit" class="flex w-full justify-center rounded-md bg-amber-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-amber-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600">
+                    Entrar al Garaje
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- DASHBOARD SCREEN (Hidden by default) -->
+    <div id="dashboard-screen" class="hidden min-h-full">
+        <nav class="bg-slate-900 border-b border-slate-800 p-4">
+            <div class="max-w-7xl mx-auto flex justify-between items-center">
+                <span class="text-amber-500 font-bold text-xl">MOTO CLUB</span>
+                <button onclick="logout()" class="text-sm text-slate-400 hover:text-white">Cerrar Sesión</button>
+            </div>
+        </nav>
+
+        <main class="max-w-7xl mx-auto p-6">
+            <header class="mb-8">
+                <h2 class="text-3xl font-bold">Rutas Programadas</h2>
+                <p class="text-slate-400">Explora las próximas salidas del club</p>
+            </header>
+
+            <div id="routes-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Skeleton loader -->
+                <div class="animate-pulse bg-slate-900 h-48 rounded-xl"></div>
+                <div class="animate-pulse bg-slate-900 h-48 rounded-xl"></div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // --- CONFIGURACIÓN ---
+        const WEB_APP_URL = 'ESCRIBE_AQUI_TU_URL_DE_GAS';
+
+        // --- MANEJO DE SESIÓN ---
+        document.addEventListener('DOMContentLoaded', () => {
+            const socioId = localStorage.getItem('id_socio');
+            if (socioId) {
+                showDashboard();
+            }
+        });
+
+        // --- LOGIN ---
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+
+            try {
+                const response = await fetch(WEB_APP_URL, {
+                    method: 'POST',
+                    redirect: 'follow',
+                    body: JSON.stringify({
+                        action: 'login',
+                        email: email,
+                        password: password
+                    })
+                });
+
+                const result = await response.json();
+
+                if (result.status === 'success') {
+                    localStorage.setItem('id_socio', result.id_socio);
+                    localStorage.setItem('rol', result.rol);
+                    showDashboard();
+                } else {
+                    alert('Error: ' + result.message);
+                }
+            } catch (error) {
+                console.error('Error de login:', error);
+                alert('Error de conexión con el servidor');
+            }
+        });
+
+        // --- DASHBOARD Y RUTAS ---
+        async function showDashboard() {
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('dashboard-screen').classList.remove('hidden');
+            await fetchRoutes();
+        }
+
+        async function fetchRoutes() {
+            const container = document.getElementById('routes-container');
+            
+            try {
+                const response = await fetch(`${WEB_APP_URL}?action=getRoutes`, {
+                    method: 'GET',
+                    redirect: 'follow'
+                });
+                const routes = await response.json();
+
+                container.innerHTML = ''; // Limpiar skeletons
+
+                routes.forEach(route => {
+                    const card = `
+                        <div class="bg-slate-900 p-6 rounded-xl border border-slate-800 card-route hover:bg-slate-800 transition-colors">
+                            <div class="flex justify-between items-start mb-4">
+                                <h3 class="text-xl font-bold text-white">${route.nombre_ruta}</h3>
+                                <span class="bg-amber-900 text-amber-300 text-xs px-2 py-1 rounded">${route.fecha}</span>
+                            </div>
+                            <p class="text-slate-400 text-sm mb-4">${route.descripcion || 'Sin descripción'}</p>
+                            <div class="flex items-center text-sm text-slate-300">
+                                <span class="mr-4">📍 ${route.destino}</span>
+                                <span>🏁 ${route.distancia_km} km</span>
+                            </div>
+                        </div>
+                    `;
+                    container.innerHTML += card;
+                });
+            } catch (error) {
+                container.innerHTML = `<p class="text-red-400">Error al cargar rutas: ${error.message}</p>`;
+            }
+        }
+
+        function logout() {
+            localStorage.clear();
+            location.reload();
+        }
+    </script>
+</body>
+</html>
